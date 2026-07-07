@@ -1,0 +1,1835 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>相机视场与曝光计算工具</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #f0f4f7;
+      --text: #17202a;
+      --muted: #62707f;
+      --line: #dce3ea;
+      --line-strong: #c3ced8;
+      --accent: #0f766e;
+      --accent-soft: #dff3ef;
+      --accent-ink: #075e58;
+      --warn: #b45309;
+      --warn-soft: #fff3dc;
+      --danger: #b42318;
+      --shadow: 0 18px 45px rgba(23, 32, 42, .08);
+      --radius: 8px;
+      --input-h: 36px;
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      height: 100%;
+      min-height: 100vh;
+      overflow: hidden;
+      color: var(--text);
+      background:
+        linear-gradient(180deg, #fbfcfd 0, var(--bg) 280px),
+        var(--bg);
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .app {
+      width: min(1440px, calc(100% - 32px));
+      height: 100vh;
+      margin: 0 auto;
+      padding: 10px 0 10px;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      min-height: 46px;
+    }
+
+    .title-block {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(21px, 2.25vw, 28px);
+      line-height: 1.16;
+      font-weight: 760;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      max-width: 860px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      min-height: 32px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: border-color .16s ease, background .16s ease, color .16s ease, transform .16s ease;
+    }
+
+    .btn:hover {
+      border-color: #99a8b6;
+      background: #f8fafb;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      cursor: not-allowed;
+      opacity: .52;
+      transform: none;
+    }
+
+    .btn.small {
+      min-height: 32px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 680;
+    }
+
+    .btn.danger {
+      border-color: #e7b5ae;
+      color: var(--danger);
+      background: #fff7f6;
+    }
+
+    .btn.danger:hover:not(:disabled) {
+      border-color: #cf8f86;
+      background: #fff1ef;
+    }
+
+    .btn.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn.primary:hover {
+      background: #0b6b64;
+      border-color: #0b6b64;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(330px, 430px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 42px;
+      padding: 9px 16px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcfd;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.3;
+      font-weight: 730;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      border-radius: 999px;
+      padding: 4px 10px;
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      border: 1px solid #bee5df;
+      font-size: 12px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .input-panel {
+      position: sticky;
+      top: 18px;
+      align-self: stretch;
+      min-height: 0;
+    }
+
+    .form-body {
+      height: calc(100% - 43px);
+      padding: 10px 16px;
+      display: grid;
+      gap: 7px;
+      align-content: start;
+      overflow: hidden;
+    }
+
+    .fieldset {
+      display: grid;
+      gap: 6px;
+    }
+
+    .fieldset-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 0;
+      color: #2c3844;
+      font-size: 13px;
+      line-height: 1.3;
+      font-weight: 760;
+      text-transform: uppercase;
+    }
+
+    .grid-two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 10px;
+    }
+
+    .field {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .field label {
+      color: #374554;
+      font-size: 11.5px;
+      font-weight: 680;
+      line-height: 1.25;
+    }
+
+    .control {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    input,
+    select {
+      width: 100%;
+      min-width: 0;
+      height: var(--input-h);
+      color: var(--text);
+      background: #ffffff;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      outline: none;
+      padding: 6px 10px;
+      line-height: 22px;
+      transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+
+    input[type="number"] {
+      padding-right: 62px;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, .14);
+    }
+
+    .unit {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 12px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .with-select {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 102px;
+      gap: 8px;
+    }
+
+    .with-select input[type="number"] {
+      padding-right: 10px;
+    }
+
+    .preset-box {
+      display: grid;
+      gap: 6px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-2);
+    }
+
+    .preset-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .preset-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: flex-end;
+      min-width: 126px;
+    }
+
+    .preset-info {
+      min-height: 16px;
+    }
+
+    .preset-box input,
+    .preset-box select {
+      height: 36px;
+      line-height: 22px;
+      padding-top: 6px;
+      padding-bottom: 6px;
+    }
+
+    .hint-line {
+      color: var(--muted);
+      font-size: 11.5px;
+      line-height: 1.3;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+    }
+
+    .switch-copy {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .switch-copy strong {
+      font-size: 12px;
+      line-height: 1.25;
+    }
+
+    .switch-copy span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .toggle {
+      position: relative;
+      width: 48px;
+      height: 26px;
+      flex: 0 0 auto;
+    }
+
+    .toggle input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+
+    .toggle span {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #cbd5df;
+      transition: background .16s ease;
+      cursor: pointer;
+    }
+
+    .toggle span::after {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 5px rgba(23, 32, 42, .22);
+      transition: transform .16s ease;
+    }
+
+    .toggle input:checked + span {
+      background: var(--accent);
+    }
+
+    .toggle input:checked + span::after {
+      transform: translateX(22px);
+    }
+
+    .main-stack {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 12px;
+      min-width: 0;
+      min-height: 0;
+      align-self: stretch;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      padding: 12px;
+    }
+
+    .metric-card {
+      min-height: 86px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #ffffff;
+      display: grid;
+      align-content: space-between;
+      gap: 8px;
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 680;
+      line-height: 1.35;
+    }
+
+    .metric-value {
+      color: var(--text);
+      font-size: clamp(19px, 2.1vw, 27px);
+      line-height: 1.04;
+      font-weight: 760;
+      letter-spacing: 0;
+      word-break: break-word;
+    }
+
+    .metric-sub {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      min-height: 17px;
+    }
+
+    .metric-card.accent {
+      border-color: #aeddd6;
+      background: #f5fbfa;
+    }
+
+    .metric-card.warning {
+      border-color: #f4d6a3;
+      background: #fffaf0;
+    }
+
+    .split-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr);
+      gap: 0;
+      min-height: 0;
+      height: 100%;
+    }
+
+    .visual-zone {
+      border-right: 1px solid var(--line);
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-width: 0;
+    }
+
+    .canvas-wrap {
+      padding: 12px 16px 16px;
+      min-height: 0;
+    }
+
+    #fovCanvas {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: block;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfd;
+    }
+
+    .side-readout {
+      padding: 14px 16px;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .readout-table {
+      display: grid;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .readout-row {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      min-width: 0;
+    }
+
+    .readout-row:last-child {
+      border-bottom: 0;
+    }
+
+    .readout-row span:first-child {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .readout-row span:last-child {
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.4;
+      font-weight: 700;
+      text-align: right;
+      word-break: break-word;
+    }
+
+    .formula-box {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #364554;
+      background: #fbfcfd;
+      display: grid;
+      gap: 5px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .formula-box code {
+      color: #173047;
+      background: #edf2f6;
+      border: 1px solid #d7e0e8;
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11px;
+    }
+
+    .alert {
+      display: none;
+      margin: 0 16px 16px;
+      padding: 11px 12px;
+      border-radius: 8px;
+      background: var(--warn-soft);
+      border: 1px solid #f2cd8f;
+      color: #7a3d03;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .alert.show {
+      display: block;
+    }
+
+    .footer-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      padding: 0 2px;
+      align-self: end;
+    }
+
+    .copy-state {
+      color: var(--accent-ink);
+      font-size: 12px;
+      line-height: 1.4;
+      min-height: 18px;
+      text-align: right;
+    }
+
+    @media (max-width: 1120px) {
+      body {
+        height: auto;
+        overflow: auto;
+      }
+
+      .app {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+      }
+
+      .layout,
+      .split-panel {
+        grid-template-columns: 1fr;
+        overflow: visible;
+      }
+
+      .input-panel {
+        position: static;
+        align-self: stretch;
+      }
+
+      .form-body {
+        height: auto;
+        overflow: visible;
+      }
+
+      .main-stack {
+        grid-template-rows: none;
+        min-height: auto;
+      }
+
+      .split-panel {
+        height: auto;
+      }
+
+      .visual-zone {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        min-height: 360px;
+      }
+
+      .canvas-wrap {
+        min-height: 308px;
+      }
+
+      .results-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .app {
+        width: min(100% - 20px, 1440px);
+        padding-top: 14px;
+      }
+
+      .topbar {
+        display: grid;
+        gap: 14px;
+      }
+
+      .top-actions {
+        width: 100%;
+      }
+
+      .top-actions .btn {
+        flex: 1;
+      }
+
+      .grid-two,
+      .results-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .with-select {
+        grid-template-columns: 1fr;
+      }
+
+      .preset-row {
+        grid-template-columns: 1fr;
+      }
+
+      .preset-actions {
+        justify-content: stretch;
+        min-width: 0;
+      }
+
+      .preset-actions .btn {
+        flex: 1;
+      }
+
+      .panel-header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .metric-card {
+        min-height: 96px;
+      }
+
+      .readout-row {
+        grid-template-columns: 1fr;
+      }
+
+      .readout-row span:last-child {
+        text-align: left;
+      }
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+
+      .app {
+        width: 100%;
+        padding: 0;
+      }
+
+      .top-actions,
+      .copy-state {
+        display: none;
+      }
+
+      .input-panel {
+        position: static;
+      }
+
+      .panel {
+        box-shadow: none;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="title-block">
+        <h1>相机视场与曝光计算工具</h1>
+        <p class="subtitle">输入相机、镜头和运动参数，实时计算视场角、物面投影、像素精度、景深范围，以及无明显拖影的最大曝光时间。</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn" id="resetBtn" type="button">恢复示例</button>
+        <button class="btn primary" id="copyBtn" type="button">复制结果</button>
+      </div>
+    </header>
+
+    <section class="layout">
+      <aside class="panel input-panel" aria-label="输入参数">
+        <div class="panel-header">
+          <h2 class="panel-title">输入参数</h2>
+          <span class="badge">单位自动换算</span>
+        </div>
+        <div class="form-body">
+          <section class="fieldset">
+            <h3 class="fieldset-title">传感器</h3>
+            <div class="preset-box">
+              <div class="field">
+                <label for="sensorPreset">固定参数组</label>
+                <select id="sensorPreset" aria-label="选择传感器固定参数组"></select>
+              </div>
+              <div class="preset-row">
+                <div class="field">
+                  <label for="sensorPresetName">参数组名称</label>
+                  <input id="sensorPresetName" type="text" maxlength="32" placeholder="例如：主相机 500万">
+                </div>
+                <div class="preset-actions">
+                  <button class="btn small" id="saveSensorPreset" type="button">保存</button>
+                  <button class="btn small danger" id="deleteSensorPreset" type="button">删除</button>
+                </div>
+              </div>
+              <div class="hint-line preset-info" id="sensorPresetInfo">选择后自动填入 H、V 和像元尺寸。</div>
+            </div>
+            <div class="grid-two">
+              <div class="field">
+                <label for="hPixels">水平分辨率 H</label>
+                <div class="control">
+                  <input id="hPixels" type="number" min="1" step="1" inputmode="numeric">
+                  <span class="unit">px</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="vPixels">垂直分辨率 V</label>
+                <div class="control">
+                  <input id="vPixels" type="number" min="1" step="1" inputmode="numeric">
+                  <span class="unit">px</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="pixelSize">像元尺寸</label>
+                <div class="control">
+                  <input id="pixelSize" type="number" min="0.01" step="0.01" inputmode="decimal">
+                  <span class="unit">µm</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="cocPixels">允许弥散圆</label>
+                <div class="control">
+                  <input id="cocPixels" type="number" min="0.1" step="0.1" inputmode="decimal">
+                  <span class="unit">px</span>
+                </div>
+              </div>
+            </div>
+            <div class="switch-row">
+              <div class="switch-copy">
+                <strong>景深按像元判定清晰度</strong>
+                <span>弥散圆 = 像元尺寸 × 允许弥散圆像素数</span>
+              </div>
+              <label class="toggle" for="syncCoc" aria-label="景深按像元判定清晰度">
+                <input id="syncCoc" type="checkbox" checked>
+                <span></span>
+              </label>
+            </div>
+          </section>
+
+          <section class="fieldset">
+            <h3 class="fieldset-title">镜头与距离</h3>
+            <div class="grid-two">
+              <div class="field">
+                <label for="workingDistance">工作距离</label>
+                <div class="control">
+                  <input id="workingDistance" type="number" min="0.1" step="0.1" inputmode="decimal">
+                  <span class="unit">mm</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="focalLength">焦距</label>
+                <div class="control">
+                  <input id="focalLength" type="number" min="0.1" step="0.1" inputmode="decimal">
+                  <span class="unit">mm</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="fNumber">光圈</label>
+                <div class="control">
+                  <input id="fNumber" type="number" min="0.1" step="0.1" inputmode="decimal">
+                  <span class="unit">F#</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="projectionBasis">投影口径</label>
+                <select id="projectionBasis">
+                  <option value="wd">按工作距离</option>
+                  <option value="focus">按薄透镜对焦距离</option>
+                </select>
+              </div>
+            </div>
+            <p class="hint-line">“按工作距离”使用 FOV = WD × 传感器尺寸 ÷ 焦距；“薄透镜”使用 FOV = (WD - 焦距) × 传感器尺寸 ÷ 焦距。</p>
+          </section>
+
+          <section class="fieldset">
+            <h3 class="fieldset-title">运动曝光</h3>
+            <div class="grid-two">
+              <div class="field">
+                <label for="speed">运动速度</label>
+                <div class="with-select">
+                  <input id="speed" type="number" min="0" step="0.01" inputmode="decimal">
+                  <select id="speedUnit" aria-label="运动速度单位">
+                    <option value="mmps">mm/s</option>
+                    <option value="mps">m/s</option>
+                    <option value="mmpm">mm/min</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="blurPixels">允许拖影</label>
+                <div class="control">
+                  <input id="blurPixels" type="number" min="0.1" step="0.1" inputmode="decimal">
+                  <span class="unit">px</span>
+                </div>
+              </div>
+            </div>
+            <p class="hint-line">最大曝光 = 允许拖影像素数 × 物面像素精度 ÷ 运动速度。</p>
+          </section>
+        </div>
+      </aside>
+
+      <section class="main-stack">
+        <section class="panel" aria-label="计算结果">
+          <div class="panel-header">
+            <h2 class="panel-title">关键结果</h2>
+            <span class="copy-state" id="copyState"></span>
+          </div>
+          <div class="results-grid">
+            <article class="metric-card">
+              <div class="metric-label">水平视场角</div>
+              <div class="metric-value" id="hAngle">--</div>
+              <div class="metric-sub" id="hAngleSub">Horizontal FOV</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">垂直视场角</div>
+              <div class="metric-value" id="vAngle">--</div>
+              <div class="metric-sub" id="vAngleSub">Vertical FOV</div>
+            </article>
+            <article class="metric-card accent">
+              <div class="metric-label">水平投影</div>
+              <div class="metric-value" id="hProjection">--</div>
+              <div class="metric-sub" id="hProjectionSub">物面宽度</div>
+            </article>
+            <article class="metric-card accent">
+              <div class="metric-label">垂直投影</div>
+              <div class="metric-value" id="vProjection">--</div>
+              <div class="metric-sub" id="vProjectionSub">物面高度</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">像素精度</div>
+              <div class="metric-value" id="pixelAccuracy">--</div>
+              <div class="metric-sub" id="pixelAccuracySub">物面 µm/px</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">前景深</div>
+              <div class="metric-value" id="frontDof">--</div>
+              <div class="metric-sub">靠近镜头方向</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">后景深</div>
+              <div class="metric-value" id="rearDof">--</div>
+              <div class="metric-sub">远离镜头方向</div>
+            </article>
+            <article class="metric-card warning">
+              <div class="metric-label">无明显拖影曝光</div>
+              <div class="metric-value" id="maxExposure">--</div>
+              <div class="metric-sub" id="maxExposureSub">最大曝光时间</div>
+            </article>
+          </div>
+          <div class="alert" id="alertBox"></div>
+        </section>
+
+        <section class="panel split-panel" aria-label="视场示意与公式">
+          <div class="visual-zone">
+            <div class="panel-header">
+              <h2 class="panel-title">视场示意</h2>
+              <span class="badge" id="modelBadge">近轴模型</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="fovCanvas" aria-label="相机视场示意图"></canvas>
+            </div>
+          </div>
+          <div class="side-readout">
+            <div class="readout-table" aria-label="详细数据">
+              <div class="readout-row"><span>传感器尺寸</span><span id="sensorSize">--</span></div>
+              <div class="readout-row"><span>传感器对角线</span><span id="sensorDiag">--</span></div>
+              <div class="readout-row"><span>对角视场角</span><span id="diagAngle">--</span></div>
+              <div class="readout-row"><span>物面对角投影</span><span id="diagProjection">--</span></div>
+              <div class="readout-row"><span>光学放大率</span><span id="magnification">--</span></div>
+              <div class="readout-row"><span>总景深</span><span id="totalDof">--</span></div>
+              <div class="readout-row"><span>建议曝光</span><span id="suggestExposure">--</span></div>
+            </div>
+            <div class="formula-box">
+              <div><code>sensor = pixels × pixelSize</code></div>
+              <div><code>angle = 2 × atan(sensor / 2f)</code></div>
+              <div><code>projection = distanceFactor × sensor / f</code></div>
+              <div><code>DOF</code> 使用薄透镜超焦距公式，弥散圆由像元尺寸换算。</div>
+            </div>
+            <p class="footer-note">工作距离默认视为镜头主平面到物面的距离；实际镜头主平面、畸变、远心镜头、微距延伸环会让结果产生偏差。</p>
+          </div>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const defaults = {
+      hPixels: 2448,
+      vPixels: 2048,
+      pixelSize: 3.45,
+      cocPixels: 1,
+      syncCoc: true,
+      workingDistance: 500,
+      focalLength: 25,
+      fNumber: 4,
+      projectionBasis: "wd",
+      speed: 500,
+      speedUnit: "mmps",
+      blurPixels: 1
+    };
+
+    const ids = Object.keys(defaults);
+    const storageKey = "camera-optics-exposure-calculator-state";
+    const sensorPresetStorageKey = "camera-optics-exposure-calculator-sensor-presets";
+    const deletedBuiltinSensorPresetStorageKey = "camera-optics-exposure-calculator-hidden-builtin-sensor-presets";
+    const manualSensorValue = "__manual_sensor__";
+    const builtinSensorPresets = [
+      { id: "builtin-5mp-2448-2048-345", name: "5MP 2448×2048 / 3.45µm", hPixels: 2448, vPixels: 2048, pixelSize: 3.45, builtin: true },
+      { id: "builtin-23mp-1920-1200-586", name: "2.3MP 1920×1200 / 5.86µm", hPixels: 1920, vPixels: 1200, pixelSize: 5.86, builtin: true },
+      { id: "builtin-12mp-4096-3000-345", name: "12MP 4096×3000 / 3.45µm", hPixels: 4096, vPixels: 3000, pixelSize: 3.45, builtin: true },
+      { id: "builtin-20mp-5472-3648-240", name: "20MP 5472×3648 / 2.40µm", hPixels: 5472, vPixels: 3648, pixelSize: 2.4, builtin: true },
+      { id: "builtin-13mp-1280-1024-480", name: "1.3MP 1280×1024 / 4.80µm", hPixels: 1280, vPixels: 1024, pixelSize: 4.8, builtin: true }
+    ];
+    const resultIds = [
+      "hAngle",
+      "vAngle",
+      "hProjection",
+      "vProjection",
+      "pixelAccuracy",
+      "frontDof",
+      "rearDof",
+      "maxExposure",
+      "sensorSize",
+      "sensorDiag",
+      "diagAngle",
+      "diagProjection",
+      "magnification",
+      "totalDof",
+      "suggestExposure"
+    ];
+
+    let latestResult = null;
+    let resizeFrame = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        return raw ? { ...defaults, ...JSON.parse(raw) } : { ...defaults };
+      } catch {
+        return { ...defaults };
+      }
+    }
+
+    function saveState() {
+      const state = {};
+      ids.forEach((id) => {
+        const el = $(id);
+        state[id] = el.type === "checkbox" ? el.checked : el.value;
+      });
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    }
+
+    function sanitizeSensorPreset(preset, fallbackId) {
+      const hPixels = Math.round(Number(preset.hPixels));
+      const vPixels = Math.round(Number(preset.vPixels));
+      const pixelSize = Number(preset.pixelSize);
+      const name = String(preset.name || "自定义传感器").trim().slice(0, 32);
+
+      if (!hPixels || !vPixels || !Number.isFinite(pixelSize) || pixelSize <= 0) {
+        return null;
+      }
+
+      return {
+        id: String(preset.id || fallbackId || `custom-${Date.now()}`),
+        name,
+        hPixels,
+        vPixels,
+        pixelSize: Number(pixelSize.toFixed(4)),
+        builtin: Boolean(preset.builtin)
+      };
+    }
+
+    function loadCustomSensorPresets() {
+      try {
+        const raw = localStorage.getItem(sensorPresetStorageKey);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .map((preset, index) => sanitizeSensorPreset(preset, `custom-${index}`))
+          .filter(Boolean)
+          .map((preset) => ({ ...preset, builtin: false }));
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCustomSensorPresets(presets) {
+      const cleaned = presets
+        .map((preset, index) => sanitizeSensorPreset(preset, preset.id || `custom-${index}`))
+        .filter(Boolean)
+        .map((preset) => ({ ...preset, builtin: false }));
+      localStorage.setItem(sensorPresetStorageKey, JSON.stringify(cleaned));
+      return cleaned;
+    }
+
+    function loadDeletedBuiltinSensorPresetIds() {
+      try {
+        const raw = localStorage.getItem(deletedBuiltinSensorPresetStorageKey);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.map(String) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveDeletedBuiltinSensorPresetIds(ids) {
+      const uniqueIds = [...new Set(ids.map(String))]
+        .filter((id) => builtinSensorPresets.some((preset) => preset.id === id));
+      localStorage.setItem(deletedBuiltinSensorPresetStorageKey, JSON.stringify(uniqueIds));
+      return uniqueIds;
+    }
+
+    function getVisibleBuiltinSensorPresets() {
+      const hiddenIds = new Set(loadDeletedBuiltinSensorPresetIds());
+      return builtinSensorPresets.filter((preset) => !hiddenIds.has(preset.id));
+    }
+
+    function getSensorPresets() {
+      return [...getVisibleBuiltinSensorPresets(), ...loadCustomSensorPresets()];
+    }
+
+    function sensorSignature(preset) {
+      const hPixels = Math.round(Number(preset.hPixels));
+      const vPixels = Math.round(Number(preset.vPixels));
+      const pixelSize = Number(preset.pixelSize);
+      if (!hPixels || !vPixels || !Number.isFinite(pixelSize)) return "";
+      return `${hPixels}x${vPixels}@${pixelSize.toFixed(4)}`;
+    }
+
+    function currentSensorSignature() {
+      return sensorSignature({
+        hPixels: getNumber("hPixels"),
+        vPixels: getNumber("vPixels"),
+        pixelSize: getNumber("pixelSize")
+      });
+    }
+
+    function describeSensorPreset(preset) {
+      return `${formatNumber(preset.hPixels, 0)} × ${formatNumber(preset.vPixels, 0)} px，${formatNumber(preset.pixelSize, 3)} µm`;
+    }
+
+    function addPresetOptions(select, label, presets) {
+      if (!presets.length) return;
+      const group = document.createElement("optgroup");
+      group.label = label;
+      presets.forEach((preset) => {
+        const option = document.createElement("option");
+        option.value = preset.id;
+        option.textContent = preset.name;
+        group.appendChild(option);
+      });
+      select.appendChild(group);
+    }
+
+    function renderSensorPresetOptions(selectedId) {
+      const select = $("sensorPreset");
+      if (!select) return;
+
+      const presets = getSensorPresets();
+      const currentSignature = currentSensorSignature();
+      const matched = presets.find((preset) => sensorSignature(preset) === currentSignature);
+      const activeId = selectedId || (matched ? matched.id : manualSensorValue);
+      const active = presets.find((preset) => preset.id === activeId);
+
+      select.innerHTML = "";
+      const manualOption = document.createElement("option");
+      manualOption.value = manualSensorValue;
+      manualOption.textContent = "当前手动参数";
+      select.appendChild(manualOption);
+      addPresetOptions(select, "内置参数组", presets.filter((preset) => preset.builtin));
+      addPresetOptions(select, "自定义参数组", presets.filter((preset) => !preset.builtin));
+      select.value = active ? active.id : manualSensorValue;
+
+      const nameInput = $("sensorPresetName");
+      if (document.activeElement !== nameInput) {
+        nameInput.value = active ? active.name : "";
+      }
+
+      $("deleteSensorPreset").disabled = !active;
+      $("sensorPresetInfo").textContent = active
+        ? `${active.builtin ? "内置" : "自定义"}：${describeSensorPreset(active)}`
+        : "当前为手动输入，可填写名称保存为固定参数组。";
+    }
+
+    function applySensorPresetById(id) {
+      const preset = getSensorPresets().find((item) => item.id === id);
+      if (!preset) {
+        renderSensorPresetOptions(manualSensorValue);
+        return;
+      }
+
+      $("hPixels").value = preset.hPixels;
+      $("vPixels").value = preset.vPixels;
+      $("pixelSize").value = preset.pixelSize;
+      $("sensorPresetName").value = preset.name;
+      render();
+      renderSensorPresetOptions(preset.id);
+    }
+
+    function saveCurrentSensorPreset() {
+      const hPixels = Math.round(getNumber("hPixels"));
+      const vPixels = Math.round(getNumber("vPixels"));
+      const pixelSize = getNumber("pixelSize");
+      const name = $("sensorPresetName").value.trim() || `${hPixels}×${vPixels} / ${formatNumber(pixelSize, 3)}µm`;
+
+      if (!hPixels || !vPixels || !Number.isFinite(pixelSize) || pixelSize <= 0) {
+        $("sensorPresetInfo").textContent = "请先填写有效的 H、V 和像元尺寸。";
+        return;
+      }
+
+      const customPresets = loadCustomSensorPresets();
+      const selectedId = $("sensorPreset").value;
+      let targetIndex = customPresets.findIndex((preset) => preset.id === selectedId);
+      if (targetIndex < 0) {
+        targetIndex = customPresets.findIndex((preset) => preset.name === name);
+      }
+
+      const nextPreset = {
+        id: targetIndex >= 0 ? customPresets[targetIndex].id : `custom-${Date.now()}`,
+        name,
+        hPixels,
+        vPixels,
+        pixelSize
+      };
+
+      if (targetIndex >= 0) {
+        customPresets[targetIndex] = nextPreset;
+      } else {
+        customPresets.push(nextPreset);
+      }
+
+      saveCustomSensorPresets(customPresets);
+      render();
+      renderSensorPresetOptions(nextPreset.id);
+      $("sensorPresetInfo").textContent = `已保存：${describeSensorPreset(nextPreset)}`;
+    }
+
+    function deleteSelectedSensorPreset() {
+      const selectedId = $("sensorPreset").value;
+      const active = getSensorPresets().find((preset) => preset.id === selectedId);
+      if (!active) return;
+
+      if (active.builtin) {
+        saveDeletedBuiltinSensorPresetIds([...loadDeletedBuiltinSensorPresetIds(), selectedId]);
+        render();
+        renderSensorPresetOptions(manualSensorValue);
+        $("sensorPresetInfo").textContent = "已删除内置参数组，当前输入值保持不变。";
+        return;
+      }
+
+      const customPresets = loadCustomSensorPresets();
+      const nextPresets = customPresets.filter((preset) => preset.id !== selectedId);
+      if (nextPresets.length === customPresets.length) return;
+
+      saveCustomSensorPresets(nextPresets);
+      render();
+      renderSensorPresetOptions();
+      $("sensorPresetInfo").textContent = "已删除参数组，当前输入值保持不变。";
+    }
+
+    function setInputs(state) {
+      ids.forEach((id) => {
+        const el = $(id);
+        if (el.type === "checkbox") {
+          el.checked = Boolean(state[id]);
+        } else {
+          el.value = state[id];
+        }
+      });
+      updateCocLock();
+    }
+
+    function getNumber(id) {
+      const value = Number($(id).value);
+      return Number.isFinite(value) ? value : NaN;
+    }
+
+    function roundPixels(id) {
+      const el = $(id);
+      const value = Math.round(Math.max(1, Number(el.value) || 1));
+      el.value = value;
+    }
+
+    function updateCocLock() {
+      const locked = $("syncCoc").checked;
+      $("cocPixels").disabled = locked;
+      $("cocPixels").style.opacity = locked ? ".72" : "1";
+      if (locked && !Number.isFinite(getNumber("cocPixels"))) {
+        $("cocPixels").value = defaults.cocPixels;
+      }
+    }
+
+    function toRad(value) {
+      return value * Math.PI / 180;
+    }
+
+    function toDeg(value) {
+      return value * 180 / Math.PI;
+    }
+
+    function formatNumber(value, digits = 2) {
+      if (!Number.isFinite(value)) return "--";
+      const abs = Math.abs(value);
+      const maximumFractionDigits = abs >= 100 ? Math.min(1, digits) : digits;
+      return new Intl.NumberFormat("zh-CN", {
+        maximumFractionDigits,
+        minimumFractionDigits: 0
+      }).format(value);
+    }
+
+    function formatMetric(value, unit, digits = 2) {
+      if (!Number.isFinite(value)) return "--";
+      return `${formatNumber(value, digits)} ${unit}`;
+    }
+
+    function formatLengthMm(mm) {
+      if (!Number.isFinite(mm)) return "--";
+      const abs = Math.abs(mm);
+      if (abs === 0) return "0 mm";
+      if (abs < 0.01) return `${formatNumber(mm * 1000, 2)} µm`;
+      if (abs < 1000) return `${formatNumber(mm, 2)} mm`;
+      return `${formatNumber(mm / 1000, 3)} m`;
+    }
+
+    function formatLengthUm(um) {
+      if (!Number.isFinite(um)) return "--";
+      if (Math.abs(um) >= 1000) return `${formatNumber(um / 1000, 3)} mm`;
+      return `${formatNumber(um, 2)} µm`;
+    }
+
+    function formatExposure(seconds) {
+      if (!Number.isFinite(seconds)) return "--";
+      if (seconds < 0) return "--";
+      if (seconds === 0) return "0 µs";
+      if (seconds < 0.001) return `${formatNumber(seconds * 1e6, 1)} µs`;
+      if (seconds < 1) return `${formatNumber(seconds * 1000, 3)} ms`;
+      return `${formatNumber(seconds, 4)} s`;
+    }
+
+    function speedToMmPerSecond(value, unit) {
+      if (!Number.isFinite(value)) return NaN;
+      if (unit === "mps") return value * 1000;
+      if (unit === "mmpm") return value / 60;
+      return value;
+    }
+
+    function calculate() {
+      const hPixels = getNumber("hPixels");
+      const vPixels = getNumber("vPixels");
+      const pixelSizeUm = getNumber("pixelSize");
+      const cocPixels = getNumber("cocPixels");
+      const workingDistance = getNumber("workingDistance");
+      const focalLength = getNumber("focalLength");
+      const fNumber = getNumber("fNumber");
+      const speed = getNumber("speed");
+      const blurPixels = getNumber("blurPixels");
+      const projectionBasis = $("projectionBasis").value;
+      const speedUnit = $("speedUnit").value;
+
+      const values = [
+        hPixels,
+        vPixels,
+        pixelSizeUm,
+        cocPixels,
+        workingDistance,
+        focalLength,
+        fNumber,
+        speed,
+        blurPixels
+      ];
+      const positiveCore = values.slice(0, 7).every((value) => Number.isFinite(value) && value > 0);
+      const hasMotion = Number.isFinite(speed) && speed >= 0 && Number.isFinite(blurPixels) && blurPixels > 0;
+
+      if (!positiveCore || !hasMotion) {
+        return { valid: false, warnings: ["请检查输入参数，所有相机和镜头参数都需要大于 0。"] };
+      }
+
+      const sensorW = hPixels * pixelSizeUm / 1000;
+      const sensorH = vPixels * pixelSizeUm / 1000;
+      const sensorDiag = Math.hypot(sensorW, sensorH);
+      const hAngle = toDeg(2 * Math.atan(sensorW / (2 * focalLength)));
+      const vAngle = toDeg(2 * Math.atan(sensorH / (2 * focalLength)));
+      const diagAngle = toDeg(2 * Math.atan(sensorDiag / (2 * focalLength)));
+      const distanceFactor = projectionBasis === "focus" ? workingDistance - focalLength : workingDistance;
+      const warnings = [];
+
+      if (workingDistance <= focalLength) {
+        warnings.push("工作距离小于或等于焦距，薄透镜对焦和景深结果会失效。");
+      }
+
+      if (projectionBasis === "focus" && distanceFactor <= 0) {
+        warnings.push("薄透镜投影口径需要工作距离大于焦距。");
+      }
+
+      const projectionFactor = distanceFactor > 0 ? distanceFactor / focalLength : NaN;
+      const hProjection = sensorW * projectionFactor;
+      const vProjection = sensorH * projectionFactor;
+      const diagProjection = sensorDiag * projectionFactor;
+      const pixelAccuracyUm = hProjection / hPixels * 1000;
+      const magnification = Number.isFinite(projectionFactor) && projectionFactor > 0 ? 1 / projectionFactor : NaN;
+
+      const cocMm = pixelSizeUm * cocPixels / 1000;
+      const hyperfocal = focalLength * focalLength / (fNumber * cocMm) + focalLength;
+      let nearDistance = NaN;
+      let farDistance = NaN;
+      let frontDof = NaN;
+      let rearDof = NaN;
+      let totalDof = NaN;
+
+      if (workingDistance > focalLength && Number.isFinite(hyperfocal)) {
+        nearDistance = (hyperfocal * workingDistance) / (hyperfocal + workingDistance - focalLength);
+        const farDenominator = hyperfocal - (workingDistance - focalLength);
+        farDistance = farDenominator <= 0 ? Infinity : (hyperfocal * workingDistance) / farDenominator;
+        frontDof = workingDistance - nearDistance;
+        rearDof = farDistance === Infinity ? Infinity : farDistance - workingDistance;
+        totalDof = farDistance === Infinity ? Infinity : frontDof + rearDof;
+      }
+
+      const speedMmPerSec = speedToMmPerSecond(speed, speedUnit);
+      const allowedBlurMm = pixelAccuracyUm * blurPixels / 1000;
+      const maxExposureSec = speedMmPerSec > 0 ? allowedBlurMm / speedMmPerSec : Infinity;
+      const suggestExposureSec = Number.isFinite(maxExposureSec) ? maxExposureSec * 0.8 : Infinity;
+
+      if (speedMmPerSec === 0) {
+        warnings.push("运动速度为 0 时不会由运动产生拖影，曝光上限显示为无限。");
+      }
+
+      return {
+        valid: true,
+        hPixels,
+        vPixels,
+        pixelSizeUm,
+        cocPixels,
+        workingDistance,
+        focalLength,
+        fNumber,
+        projectionBasis,
+        speed,
+        speedUnit,
+        blurPixels,
+        speedMmPerSec,
+        sensorW,
+        sensorH,
+        sensorDiag,
+        hAngle,
+        vAngle,
+        diagAngle,
+        hProjection,
+        vProjection,
+        diagProjection,
+        pixelAccuracyUm,
+        magnification,
+        hyperfocal,
+        nearDistance,
+        farDistance,
+        frontDof,
+        rearDof,
+        totalDof,
+        maxExposureSec,
+        suggestExposureSec,
+        warnings
+      };
+    }
+
+    function setText(id, value) {
+      $(id).textContent = value;
+    }
+
+    function clearResults(message) {
+      resultIds.forEach((id) => setText(id, "--"));
+      setText("hAngleSub", "Horizontal FOV");
+      setText("vAngleSub", "Vertical FOV");
+      setText("hProjectionSub", "物面宽度");
+      setText("vProjectionSub", "物面高度");
+      setText("pixelAccuracySub", "物面 µm/px");
+      setText("maxExposureSub", "最大曝光时间");
+      showAlert(message ? [message] : []);
+      latestResult = null;
+      drawCanvas(null);
+    }
+
+    function showAlert(warnings) {
+      const box = $("alertBox");
+      if (warnings.length) {
+        box.textContent = warnings.join(" ");
+        box.classList.add("show");
+      } else {
+        box.textContent = "";
+        box.classList.remove("show");
+      }
+    }
+
+    function render() {
+      const result = calculate();
+      latestResult = result.valid ? result : null;
+
+      if (!result.valid) {
+        renderSensorPresetOptions();
+        clearResults(result.warnings[0]);
+        return;
+      }
+
+      setText("hAngle", formatMetric(result.hAngle, "°", 2));
+      setText("vAngle", formatMetric(result.vAngle, "°", 2));
+      setText("hProjection", formatLengthMm(result.hProjection));
+      setText("vProjection", formatLengthMm(result.vProjection));
+      setText("pixelAccuracy", `${formatNumber(result.pixelAccuracyUm, 2)} µm/px`);
+      setText("frontDof", formatLengthMm(result.frontDof));
+      setText("rearDof", result.rearDof === Infinity ? "∞" : formatLengthMm(result.rearDof));
+      setText("maxExposure", result.maxExposureSec === Infinity ? "∞" : formatExposure(result.maxExposureSec));
+      setText("maxExposureSub", result.maxExposureSec === Infinity ? "静止目标" : `≤ ${formatExposure(result.maxExposureSec)}`);
+      setText("sensorSize", `${formatNumber(result.sensorW, 3)} × ${formatNumber(result.sensorH, 3)} mm`);
+      setText("sensorDiag", formatLengthMm(result.sensorDiag));
+      setText("diagAngle", formatMetric(result.diagAngle, "°", 2));
+      setText("diagProjection", formatLengthMm(result.diagProjection));
+      setText("magnification", Number.isFinite(result.magnification) ? `${formatNumber(result.magnification, 5)}×` : "--");
+      setText("totalDof", result.totalDof === Infinity ? "∞" : formatLengthMm(result.totalDof));
+      setText("suggestExposure", result.suggestExposureSec === Infinity ? "无限制" : `${formatExposure(result.suggestExposureSec)}（80%余量）`);
+      setText("modelBadge", result.projectionBasis === "focus" ? "薄透镜模型" : "近轴模型");
+
+      setText("hAngleSub", `焦距 ${formatNumber(result.focalLength, 2)} mm`);
+      setText("vAngleSub", `传感器高 ${formatNumber(result.sensorH, 3)} mm`);
+      setText("hProjectionSub", `${formatNumber(result.hPixels, 0)} px 宽`);
+      setText("vProjectionSub", `${formatNumber(result.vPixels, 0)} px 高`);
+      setText("pixelAccuracySub", `${formatLengthUm(result.pixelAccuracyUm)} / 像素`);
+
+      showAlert(result.warnings);
+      drawCanvas(result);
+      renderSensorPresetOptions();
+      saveState();
+    }
+
+    function buildResultText(result) {
+      if (!result) return "";
+      const projectionModel = result.projectionBasis === "focus" ? "按薄透镜对焦距离" : "按工作距离";
+      const rearText = result.rearDof === Infinity ? "∞" : formatLengthMm(result.rearDof);
+      const totalText = result.totalDof === Infinity ? "∞" : formatLengthMm(result.totalDof);
+      const exposureText = result.maxExposureSec === Infinity ? "∞" : formatExposure(result.maxExposureSec);
+      const suggestText = result.suggestExposureSec === Infinity ? "无限制" : formatExposure(result.suggestExposureSec);
+
+      return [
+        "相机视场与曝光计算结果",
+        `分辨率：${formatNumber(result.hPixels, 0)} × ${formatNumber(result.vPixels, 0)} px`,
+        `像元尺寸：${formatNumber(result.pixelSizeUm, 3)} µm`,
+        `传感器尺寸：${formatNumber(result.sensorW, 3)} × ${formatNumber(result.sensorH, 3)} mm`,
+        `工作距离：${formatNumber(result.workingDistance, 3)} mm`,
+        `焦距 / 光圈：${formatNumber(result.focalLength, 3)} mm / F${formatNumber(result.fNumber, 2)}`,
+        `投影口径：${projectionModel}`,
+        `水平视场角：${formatNumber(result.hAngle, 3)}°`,
+        `垂直视场角：${formatNumber(result.vAngle, 3)}°`,
+        `水平投影：${formatLengthMm(result.hProjection)}`,
+        `垂直投影：${formatLengthMm(result.vProjection)}`,
+        `像素精度：${formatNumber(result.pixelAccuracyUm, 3)} µm/px`,
+        `前景深：${formatLengthMm(result.frontDof)}`,
+        `后景深：${rearText}`,
+        `总景深：${totalText}`,
+        `运动速度：${formatNumber(result.speedMmPerSec, 4)} mm/s`,
+        `允许拖影：${formatNumber(result.blurPixels, 2)} px`,
+        `最大曝光：${exposureText}`,
+        `建议曝光：${suggestText}`
+      ].join("\n");
+    }
+
+    async function copyResults() {
+      const state = $("copyState");
+      if (!latestResult) {
+        state.textContent = "暂无可复制结果";
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(buildResultText(latestResult));
+        state.textContent = "结果已复制";
+      } catch {
+        try {
+          await window.desktopClipboard?.writeText(buildResultText(latestResult));
+          state.textContent = "结果已复制";
+        } catch {
+          state.textContent = "复制失败，可手动选中结果";
+        }
+      }
+      window.setTimeout(() => {
+        if (state.textContent) state.textContent = "";
+      }, 2200);
+    }
+
+    function resetDefaults() {
+      setInputs(defaults);
+      localStorage.removeItem(storageKey);
+      localStorage.removeItem(deletedBuiltinSensorPresetStorageKey);
+      render();
+    }
+
+    function drawCanvas(result) {
+      const canvas = $("fovCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      const width = Math.max(320, Math.floor(rect.width));
+      const height = Math.max(260, Math.floor(rect.height));
+      canvas.width = Math.floor(width * ratio);
+      canvas.height = Math.floor(height * ratio);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.fillStyle = "#fbfcfd";
+      ctx.fillRect(0, 0, width, height);
+
+      const lensX = Math.max(92, width * 0.28);
+      const objectX = width - Math.max(52, width * 0.08);
+      const centerY = height * 0.52;
+      const sensorX = Math.max(32, lensX - 70);
+      const sensorHalf = Math.min(64, height * 0.23);
+      const fieldHalf = result && Number.isFinite(result.hAngle)
+        ? Math.min(height * 0.39, Math.max(48, Math.tan(toRad(result.hAngle / 2)) * (objectX - lensX)))
+        : height * 0.3;
+
+      drawGrid(ctx, width, height);
+
+      ctx.strokeStyle = "#0f766e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lensX, centerY);
+      ctx.lineTo(objectX, centerY - fieldHalf);
+      ctx.moveTo(lensX, centerY);
+      ctx.lineTo(objectX, centerY + fieldHalf);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sensorX, centerY - sensorHalf);
+      ctx.lineTo(lensX, centerY);
+      ctx.lineTo(sensorX, centerY + sensorHalf);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#8aa0b3";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(sensorX - 16, centerY);
+      ctx.lineTo(objectX + 8, centerY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      drawSensor(ctx, sensorX, centerY, sensorHalf);
+      drawLens(ctx, lensX, centerY);
+      drawObjectPlane(ctx, objectX, centerY, fieldHalf);
+
+      ctx.fillStyle = "#17202a";
+      ctx.font = "600 12px Microsoft YaHei, Segoe UI, Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("Sensor", sensorX, centerY + sensorHalf + 25);
+      ctx.fillText("Lens", lensX, centerY + 50);
+      ctx.fillText("Object plane", objectX, Math.max(22, centerY - fieldHalf - 14));
+
+      if (result && result.valid !== false) {
+        drawMeasure(ctx, lensX, objectX, centerY + fieldHalf + 36, `${formatLengthMm(result.workingDistance)} WD`);
+        drawVerticalMeasure(ctx, objectX + 18, centerY - fieldHalf, centerY + fieldHalf, formatLengthMm(result.hProjection));
+        drawAngleArc(ctx, lensX, centerY, Math.min(54, fieldHalf * .75), result.hAngle);
+      } else {
+        drawMeasure(ctx, lensX, objectX, centerY + fieldHalf + 36, "WD");
+        drawVerticalMeasure(ctx, objectX + 18, centerY - fieldHalf, centerY + fieldHalf, "投影");
+      }
+    }
+
+    function drawGrid(ctx, width, height) {
+      ctx.save();
+      ctx.strokeStyle = "#edf2f6";
+      ctx.lineWidth = 1;
+      for (let x = 24; x < width; x += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x, 18);
+        ctx.lineTo(x, height - 18);
+        ctx.stroke();
+      }
+      for (let y = 24; y < height; y += 34) {
+        ctx.beginPath();
+        ctx.moveTo(18, y);
+        ctx.lineTo(width - 18, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawSensor(ctx, x, centerY, half) {
+      ctx.save();
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#405365";
+      ctx.lineWidth = 2;
+      roundRect(ctx, x - 7, centerY - half, 14, half * 2, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#0f766e";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, centerY - half + 9);
+      ctx.lineTo(x, centerY + half - 9);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawLens(ctx, x, centerY) {
+      ctx.save();
+      ctx.fillStyle = "#eef7f6";
+      ctx.strokeStyle = "#0f766e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, centerY, 15, 42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#0f766e";
+      ctx.beginPath();
+      ctx.arc(x, centerY, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawObjectPlane(ctx, x, centerY, half) {
+      ctx.save();
+      ctx.strokeStyle = "#405365";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, centerY - half);
+      ctx.lineTo(x, centerY + half);
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0f766e";
+      roundRect(ctx, x - 8, centerY - half, 16, half * 2, 5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawMeasure(ctx, x1, x2, y, label) {
+      ctx.save();
+      ctx.strokeStyle = "#62707f";
+      ctx.fillStyle = "#405365";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.lineTo(x2, y);
+      ctx.moveTo(x1, y - 5);
+      ctx.lineTo(x1, y + 5);
+      ctx.moveTo(x2, y - 5);
+      ctx.lineTo(x2, y + 5);
+      ctx.stroke();
+      ctx.font = "600 12px Microsoft YaHei, Segoe UI, Arial";
+      ctx.textAlign = "center";
+      ctx.fillText(label, (x1 + x2) / 2, y - 8);
+      ctx.restore();
+    }
+
+    function drawVerticalMeasure(ctx, x, y1, y2, label) {
+      ctx.save();
+      ctx.strokeStyle = "#62707f";
+      ctx.fillStyle = "#405365";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y1);
+      ctx.lineTo(x, y2);
+      ctx.moveTo(x - 5, y1);
+      ctx.lineTo(x + 5, y1);
+      ctx.moveTo(x - 5, y2);
+      ctx.lineTo(x + 5, y2);
+      ctx.stroke();
+      ctx.translate(x + 18, (y1 + y2) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.font = "600 12px Microsoft YaHei, Segoe UI, Arial";
+      ctx.textAlign = "center";
+      ctx.fillText(label, 0, 0);
+      ctx.restore();
+    }
+
+    function drawAngleArc(ctx, x, y, radius, angle) {
+      const half = Math.min(toRad(angle / 2), Math.PI / 3);
+      ctx.save();
+      ctx.strokeStyle = "#d97706";
+      ctx.fillStyle = "#a15005";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, -half, half);
+      ctx.stroke();
+      ctx.font = "600 12px Microsoft YaHei, Segoe UI, Arial";
+      ctx.textAlign = "left";
+      ctx.fillText(`${formatNumber(angle, 1)}°`, x + radius + 6, y + 4);
+      ctx.restore();
+    }
+
+    function roundRect(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, Math.abs(width) / 2, Math.abs(height) / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + width, y, x + width, y + height, r);
+      ctx.arcTo(x + width, y + height, x, y + height, r);
+      ctx.arcTo(x, y + height, x, y, r);
+      ctx.arcTo(x, y, x + width, y, r);
+      ctx.closePath();
+    }
+
+    function queueDraw() {
+      window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = window.requestAnimationFrame(() => drawCanvas(latestResult));
+    }
+
+    ids.forEach((id) => {
+      const el = $(id);
+      el.addEventListener("input", () => {
+        if (id === "hPixels" || id === "vPixels") roundPixels(id);
+        if (id === "syncCoc") updateCocLock();
+        render();
+      });
+      el.addEventListener("change", () => {
+        if (id === "syncCoc") updateCocLock();
+        render();
+      });
+    });
+
+    $("copyBtn").addEventListener("click", copyResults);
+    $("resetBtn").addEventListener("click", resetDefaults);
+    $("sensorPreset").addEventListener("change", () => {
+      const selectedId = $("sensorPreset").value;
+      if (selectedId === manualSensorValue) {
+        renderSensorPresetOptions(manualSensorValue);
+        return;
+      }
+      applySensorPresetById(selectedId);
+    });
+    $("saveSensorPreset").addEventListener("click", saveCurrentSensorPreset);
+    $("deleteSensorPreset").addEventListener("click", deleteSelectedSensorPreset);
+    window.addEventListener("resize", queueDraw);
+
+    setInputs(loadState());
+    render();
+  </script>
+</body>
+</html>

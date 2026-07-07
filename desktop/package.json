@@ -1,0 +1,15 @@
+{
+  "name": "camera-optics-exposure-calculator",
+  "version": "1.0.0",
+  "description": "Windows desktop app for camera field-of-view, depth-of-field, and exposure calculations.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "package:win": "electron-packager . CameraOpticsExposureCalculator --platform=win32 --arch=x64 --out=dist --overwrite --executable-name=CameraOpticsExposureCalculator --app-version=1.0.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.6",
+    "electron": "^31.7.7"
+  }
+}

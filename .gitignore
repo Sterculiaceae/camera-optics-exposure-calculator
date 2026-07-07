@@ -1,0 +1,17 @@
+node_modules/
+dist/
+out/
+release/
+outputs/
+work/
+
+*.log
+*.zip
+*.exe
+*.dll
+*.pak
+*.bin
+*.asar
+
+.DS_Store
+Thumbs.db
